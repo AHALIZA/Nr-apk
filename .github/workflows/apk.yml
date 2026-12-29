@@ -1,0 +1,21 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: if [ -f nr-bakery-app.zip ]; then unzip -o nr-bakery-app.zip; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install
+      - run: npx cap add android
+      - run: npx cap sync android
+      - run: cp -r android-res/. android/app/src/main/res/ && find android/app/src/main/res -name splash.png -exec cp splash.png {} \;
+      - run: sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+      - run: mkdir -p ~/.android && cp signing/debug.keystore ~/.android/debug.keystore
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: nr-bakery-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
